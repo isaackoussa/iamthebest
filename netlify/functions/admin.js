@@ -128,7 +128,7 @@ exports.handler = async (event) => {
   // Si le stockage est indisponible, on renvoie un document vide : l'appli
   // utilise alors le contenu d'origine et reste parfaitement utilisable.
   if (event.httpMethod === "GET") {
-    const opened = openStore();
+    const opened = openStore(event);
     if (!opened.ok) return json(200, {});
     try {
       const content = (await opened.store.get(CONTENT_KEY, { type: "json" })) || {};
@@ -166,7 +166,7 @@ exports.handler = async (event) => {
   // Ne renvoie aucune valeur secrète, seulement l'état de la configuration.
   if (action === "diag") {
     const st = storeStatus();
-    const opened = openStore();
+    const opened = openStore(event);
     return json(200, {
       ok: true,
       diag: {
@@ -183,7 +183,7 @@ exports.handler = async (event) => {
     });
   }
 
-  const opened = openStore();
+  const opened = openStore(event);
   if (!opened.ok) {
     return json(503, {
       error: "Le stockage Netlify Blobs est indisponible, donc la console ne peut ni lire ni écrire les données. Détail : " + opened.error,

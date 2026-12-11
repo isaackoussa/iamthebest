@@ -39,14 +39,14 @@ function buildMessage(events, when) {
   return { title: '📅 ' + titre, body: lignes.join('\n').slice(0, 300) };
 }
 
-exports.handler = async () => {
+exports.handler = async (event) => {
   const vapidPublicKey = process.env.VAPID_PUBLIC_KEY;
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
   if (!vapidPublicKey || !vapidPrivateKey) {
     return fail("VAPID_PUBLIC_KEY ou VAPID_PRIVATE_KEY manquante : les rappels ne peuvent pas être envoyés.");
   }
 
-  const opened = openStore();
+  const opened = openStore(event);
   if (!opened.ok) return fail(opened.error);
   const store = opened.store;
 

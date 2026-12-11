@@ -8,9 +8,12 @@
 // l'erreur et on la renvoie en clair.
 
 let getStore = null;
+let connectLambda = null;
 let moduleError = null;
 try {
-  getStore = require("@netlify/blobs").getStore;
+  const blobs = require("@netlify/blobs");
+  getStore = blobs.getStore;
+  connectLambda = blobs.connectLambda;
 } catch (e) {
   moduleError = "Le paquet @netlify/blobs n'est pas disponible dans le déploiement : " +
     (e && e.message ? e.message : String(e));
@@ -30,12 +33,21 @@ function storeStatus() {
 }
 
 // Renvoie { ok:true, store } ou { ok:false, error:"..." } — ne lance jamais.
-function openStore() {
+//
+// IMPORTANT : nos fonctions sont au format « exports.handler » (mode de
+// compatibilité Lambda). Dans ce mode, Netlify n'injecte PAS automatiquement
+// le contexte Blobs : il le transmet dans l'événement (event.blobs), et c'est
+// connectLambda(event) qui l'active. Sans cet appel, getStore() lève
+// MissingBlobsEnvironmentError. Il faut donc passer `event` à openStore().
+function openStore(event) {
   if (!getStore) return { ok: false, error: moduleError };
 
   const siteID = process.env.NETLIFY_SITE_ID;
   const token = process.env.NETLIFY_BLOBS_TOKEN;
   try {
+    if (!(siteID && token) && event && event.blobs && connectLambda) {
+      connectLambda(event);
+    }
     const store = (siteID && token)
       ? getStore({ name: "imthebest-progress", siteID, token })
       : getStore("imthebest-progress");
@@ -44,13 +56,17 @@ function openStore() {
     const msg = e && e.message ? e.message : String(e);
     let hint = "";
     if (/MissingBlobsEnvironment|has not been configured|environment|context/i.test(msg)) {
-      hint = " → Le contexte Netlify Blobs n'atteint pas la fonction. Dans Netlify," +
-        " ajoute les variables d'environnement NETLIFY_SITE_ID (l'identifiant du site," +
-        " visible dans Site configuration → General) et NETLIFY_BLOBS_TOKEN (un jeton" +
-        " d'accès personnel créé dans User settings → Applications), puis redéploie.";
+      hint = " → Le contexte Netlify Blobs n'atteint pas la fonction" +
+        (event && event.blobs ? "" : " (l'événement ne contient pas event.blobs)") +
+        ". Vérifie que openStore(event) reçoit bien l'événement de la fonction.";
     }
     return { ok: false, error: msg + hint };
   }
 }
 
-module.exports = { openStore, storeStatus };
+// Message lisible pour une erreur levée pendant une lecture/écriture.
+function describeBlobsError(e) {
+  return e && e.message ? e.message : String(e);
+}
+
+module.exports = { openStore, storeStatus, describeBlobsError };

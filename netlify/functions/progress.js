@@ -4,7 +4,7 @@ exports.handler = async (event) => {
   // Ouverture défensive : si le stockage est indisponible, on renvoie une
   // erreur lisible au lieu de laisser la fonction planter en « 502 » opaque.
   // L'appli continue de fonctionner avec le stockage local du navigateur.
-  const opened = openStore();
+  const opened = openStore(event);
   if (!opened.ok) {
     return {
       statusCode: 503,
